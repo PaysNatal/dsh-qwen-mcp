@@ -1,0 +1,100 @@
+# dsh-qwen-mcp
+
+**一步接全 7 个千问 Token Plan Harness 权益 MCP 服务。** 这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件：把 Token Plan 订阅附赠的 One Key MCP 服务——联网搜索增强版、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别——挂载为原生 `mcp__qwen-*` 工具，**消耗套餐每月免费 Harness 权益额度、不占用 Credits**，并提供逐服务开关与实时状态面板。
+
+[![npm version](https://img.shields.io/npm/v/dsh-qwen-mcp.svg)](https://www.npmjs.com/package/dsh-qwen-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![DSH plugin](https://img.shields.io/badge/DSH-plugin-6c5ce7.svg)](https://github.com/deepseek-ai/deepseek-harness)
+
+[English](./README.md) | 简体中文
+
+---
+
+## 为什么需要这个插件
+
+千问 Token Plan（标准版 / Pro）附赠 7 个带每月免费额度的 Harness 权益 MCP 服务，但手工接入相当繁琐——相关事实散落在好几页文档里：
+
+- 7 个服务分在**两个不同主机**（`maas.qianwenaiapi.com` 和 `cn-beijing.maas.qianwenaiapi.com`）；
+- 服务命名不统一（`EnhancedSearch`、`WebFetch`、`CodeInterpreter`、`VerticalSearch`、`TextGenerateImage`、`TextGenerateSpeech`、`SpeechGenerateText`）；
+- 鉴权用的是**平台 API Key（`sk-ws-`）**，而不是 Token Plan 模型 Key（`sk-sp-`）——拿错钥匙只会得到一堆 `401`。
+
+本插件把这些全部打包：一次安装、7 个服务、主机正确、命名正确、密钥来自 DSH 凭据库，外加一个管理面板。
+
+## 提供什么
+
+| 权益 | 服务 | 工具 |
+|---|---|---|
+| 联网搜索增强版 | `EnhancedSearch` | `mcp__qwen-search__search_pro` |
+| 网页解析 | `WebFetch` | `mcp__qwen-web__web_fetch` |
+| 代码解释器 | `CodeInterpreter` | `mcp__qwen-code__execute_code` |
+| 垂类搜索 | `VerticalSearch` | `mcp__qwen-vsearch__poi_search`、`medical_search` |
+| 图像生成 | `TextGenerateImage` | `mcp__qwen-image__bailian_image_gen`、`bailian_image_edit`、`bailian_image_fusion` |
+| 语音合成 | `TextGenerateSpeech` | `mcp__qwen-tts__bailian_tts` |
+| 语音识别 | `SpeechGenerateText` | `mcp__qwen-asr__bailian_speech_to_text`、`bailian_multichannel_speech_to_text` |
+
+7 个服务、11 个工具。调用消耗套餐每月免费 Harness 权益额度（不占用模型 Credits）；免费额度用尽后按套餐折扣价计费。额度表见平台 [Harness 权益](https://platform.qianwenai.com/docs/token-plan/personal/token-plan-harness-benefits) 页面。
+
+## 安装
+
+**从 DSH 插件市场安装（推荐）。** 打开 **Plugins → Discover** 搜索 `dsh-qwen-mcp`，或命令行：
+
+```sh
+dsh plugin add dsh-qwen-mcp
+```
+
+**然后配置你的 API Key。** 插件在运行时从 DSH 凭据引用 `QWEN_MCP_KEY` 读取鉴权，自身不存任何密钥。在 `~/.dsh/.credentials.yaml` 里加一次：
+
+```yaml
+version: 1
+refs:
+  QWEN_MCP_KEY: sk-ws-…   # 平台 API Key（按量付费区），不是 sk-sp- 的 Token Plan Key
+```
+
+Key 在千问平台 API Keys 页获取（按量付费区域的 `sk-ws-` Key）。凭据文件改动 DSH 会自动热加载。
+
+## 控制面板
+
+**设置 → 插件 →「千问 MCP」标签页。**
+
+- **逐服务开关**——7 个服务各自独立启停；停用后该服务的工具立即从模型工具列表移除，重新打开即恢复。
+- **实时状态徽章**——已连接 / 连接中 / 重连中 / 已停用 / 失败 / 等待凭据，来自 MCP 管理器的实时流。
+- **重启按钮**——以全新重连预算重建单个服务的连接。
+
+面板底部有一行诊断小字，实时显示状态流状态；任何连接问题都会就地给出原因。
+
+## 原理
+
+- 包的 `cordis.patch.yml` 把 7 个服务配置为 DSH 内置 `dsh-mcp-manager` 的**受管条目**——没有自定义 Host 代码、没有后台进程。连接、重连、状态由管理器负责；`enabled` 标志就是原生的逐服务开关，经 DSH 设置服务持久化。
+- 鉴权使用 `${credential:QWEN_MCP_KEY}` 模板 + `expandTemplates`：密钥运行时从 DSH 凭据库解析，诊断信息自动脱敏。**密钥永远不会出现在插件配置、仓库或会话日志里。**
+- 浏览器半边（`client.js`）注册设置标签页，遵循两条 DSH 客户端插件规则：每个用到的 Remote 命名空间必须作为独立服务注入（`remote`、`remote.mcpManager`、`remote.settings`）；流式 Remote 返回句柄，需先 `await` 再迭代。
+- Web GUI 与 Desktop 均可用。Host 侧纯配置；面板是惰性加载的浏览器模块。
+
+## 局限
+
+- **需要订阅**——服务与免费额度随 Token Plan 标准版 / Pro 附赠；未订阅时调用可通过鉴权但按目录价计费。
+- **七服务共用一把钥匙**——One Key 机制下所有服务用同一把平台 Key 鉴权，平台不支持逐服务密钥。
+- **没有 OAuth**——平台只提供静态 API Key，没有可自动化的登录流程。
+- **语音识别需要公网 URL**——`bailian_speech_to_text` 只接受公网 HTTPS 链接的音视频，与上游服务契约一致。
+
+## 兼容性
+
+- DeepSeek Harness `0.2.x`（使用 `dsh-mcp-manager` 受管条目、`${credential:…}` 模板、客户端 Remote/模块系统）。
+- 零依赖、零构建；面板模块是原样分发的纯 JavaScript。
+
+## 开发
+
+结构：`cordis.patch.yml`（7 个受管服务条目）、`client.js`（设置标签页面板）、`index.js`（Host 半边——刻意保持极简）、`docs/DETAIL.md`（插件详情页）、`locale/`、`icon.svg`。本地迭代：用插件管理器把当前目录作为 link bundle 安装。
+
+## 版本记录
+
+| 版本 | 变更 |
+|---|---|
+| 1.0.0 | 首个版本。7 个 Harness 权益 MCP 服务接入 dsh-mcp-manager 受管条目；逐服务启用开关；设置 → 插件面板（实时状态 / 重启 / 流诊断）；`${credential:QWEN_MCP_KEY}` 运行时鉴权；双语文档。 |
+
+## 许可证
+
+[MIT](./LICENSE) © PaysNatal
+
+---
+
+<sub>与阿里云 / 千问平台无隶属关系。「Qwen」等名称归各自所有者。</sub>

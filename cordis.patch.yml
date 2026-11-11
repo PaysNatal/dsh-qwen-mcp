@@ -1,0 +1,62 @@
+# The seven Qwen Token Plan Harness-entitlement MCP services, configured as managed
+# entries on the Host's dsh-mcp-manager. Configured entries support a per-service
+# `enabled` toggle (Settings-driven), which the panel flips; the manager owns
+# connection, status, restart, and probe. Auth resolves at runtime from the
+# credentials-store ref QWEN_MCP_KEY (the sk-ws- platform key); no key is stored here.
+- id: mcp-manager
+  config:
+    servers:
+      qwen-search:
+        transport: streamable-http
+        url: https://maas.qianwenaiapi.com/api/v1/mcps/EnhancedSearch/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-web:
+        transport: streamable-http
+        url: https://maas.qianwenaiapi.com/api/v1/mcps/WebFetch/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-code:
+        transport: streamable-http
+        url: https://maas.qianwenaiapi.com/api/v1/mcps/CodeInterpreter/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-vsearch:
+        transport: streamable-http
+        url: https://maas.qianwenaiapi.com/api/v1/mcps/VerticalSearch/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-image:
+        transport: streamable-http
+        url: https://cn-beijing.maas.qianwenaiapi.com/api/v1/mcps/TextGenerateImage/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-tts:
+        transport: streamable-http
+        url: https://cn-beijing.maas.qianwenaiapi.com/api/v1/mcps/TextGenerateSpeech/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+      qwen-asr:
+        transport: streamable-http
+        url: https://cn-beijing.maas.qianwenaiapi.com/api/v1/mcps/SpeechGenerateText/mcp
+        headers:
+          Authorization: 'Bearer ${credential:QWEN_MCP_KEY}'
+        enabled: true
+        startupTimeoutMs: 30000
+
+# The panel plugin (client half renders the per-service control surface).
+- insert:
+    - id: qwen-mcp-panel
+      name: 'dsh-qwen-mcp'

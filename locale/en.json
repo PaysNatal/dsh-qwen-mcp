@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Qwen MCP (Token Plan)",
+    "description": "Connects the Qwen Token Plan Harness-entitlement MCP services (search, web fetch, code interpreter, vertical search, image, TTS, ASR) as native tools; the per-service on/off and status panel lives under Settings → Plugins → Qwen MCP.",
+    "detail": "docs/DETAIL.md"
+  }
+}

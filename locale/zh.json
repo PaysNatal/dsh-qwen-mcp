@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "千问 MCP（Token Plan 权益）",
+    "description": "把千问 Token Plan 的 Harness 权益 MCP 服务（联网搜索、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别）接成原生工具；控制面板位于 设置 → 插件 → 千问 MCP 标签页，可逐个服务开关并查看实时状态。",
+    "detail": "docs/DETAIL.md"
+  }
+}
