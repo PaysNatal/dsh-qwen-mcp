@@ -1,6 +1,6 @@
 {
   "name": "dsh-qwen-mcp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": false,
   "type": "module",
   "description": "Connects all seven Qwen Token Plan Harness-entitlement MCP services (One Key) plus the decision-model-preview model (qwen_decide) to DeepSeek Harness as native tools, with a per-service on/off and live-status panel under Settings → Plugins.",

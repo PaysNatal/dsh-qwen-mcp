@@ -20,6 +20,15 @@ A Qwen Token Plan (Standard / Pro) subscription bundles seven Harness-entitlemen
 
 This plugin packages all of that: one install, seven services, correct hosts, correct names, key from the DSH credential store, plus a management panel.
 
+### The current state of Qwen tooling (honest context)
+
+It helps to know what already exists, because Qwen's capabilities reach agents through **two separate paths that do not cover each other**, and the setup experience is uneven:
+
+- **The QianWen skill pack** ([`QianWen-AI/qianwen-ai`](https://github.com/QianWen-AI/qianwen-ai)) ships a one-command installer for a bundle of Agent Skills. It *is* maintained, but on a slow cadence, and several of its open issues report content that has fallen out of date with the Token Plan platform — stale model catalogs, incorrect quota/permission guidance, unsupported-but-documented models, and a missing ASR skill. Crucially, it does **not** cover the Harness-entitlement MCP services at all.
+- **The Harness-entitlement MCP services** (the seven this plugin mounts, plus the decision model) have **no installer and no maintained integration tooling**. The official guidance is a collection of per-tool, per-capability manual snippets — a Slash Command for one client, a skill file for another, a raw `curl` for a third — spread across separate documentation pages. You are expected to assemble that wiring yourself, keep the hosts/names/keys straight, and maintain it as the platform changes.
+
+So the gap this plugin fills is real: there is currently no single, maintained, one-stop way to bring the Token Plan MCP entitlements into an agent. This plugin is an attempt to be that — community-maintained, not an official Qwen project.
+
 ## What it provides
 
 | Entitlement | Service | Tools |
@@ -98,6 +107,7 @@ Layout: `cordis.patch.yml` (the seven managed server entries), `index.js` (host 
 
 | Version | Changes |
 |---|---|
+| 1.1.1 | Documentation: added an honest "current state of Qwen tooling" section (the skill pack is maintained but lags the platform; the MCP entitlements have no maintained installer). No code changes. |
 | 1.1.0 | Added the decision model: `qwen_decide` native tool over `decision-model-preview` (choice/score/noul questions, choice/probabilities/confidence answers), with its own panel switch via a volatile config field; runtime auth from `QWEN_TOKEN_PLAN_CN_API_KEY`. |
 | 1.0.0 | Initial release. Seven Harness-entitlement MCP services as managed entries on dsh-mcp-manager; per-service enable switches; Settings → Plugins panel with live status, restart, and stream diagnostics; `${credential:QWEN_MCP_KEY}` runtime auth; bilingual documentation. |
 
