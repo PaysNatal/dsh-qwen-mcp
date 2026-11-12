@@ -17,6 +17,9 @@ window.__ModuleLoader__.load({
     ];
     // Settings namespace = the owning Loader entry id of dsh-mcp-manager.
     const NS = 'mcp-manager';
+    // The decision tool lives on this plugin's own entry (volatile config switch).
+    const PLUGIN_NS = 'qwen-mcp-panel';
+    const DECISION = { name: 'decision-model', label: '决策模型', desc: 'decision-model-preview · qwen_decide（直连接口，非 MCP）' };
 
     const css = {
       wrap: { display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0', maxWidth: 760 },
@@ -65,17 +68,27 @@ window.__ModuleLoader__.load({
       return null;
     }
 
-    // Read durable on/off flags from the settings namespace (unary, always available
-    // even when the status stream is not). Handles either describe() return shape.
-    async function readEnabledMap(remote) {
+    // Read durable flags from the settings namespaces (unary, always available
+    // even when the status stream is not): MCP server enabled flags from
+    // mcp-manager, the decision-tool switch from this plugin's own entry.
+    // Handles either describe() return shape.
+    async function readConfigState(remote) {
       const d = await remote.settings.describe();
       const rows = Array.isArray(d) ? d : (d && (d.namespaces || d.descriptors || d.entries)) || [];
-      const row = rows.find((x) => x && x.ns === NS);
-      const servers = row && row.value && row.value.servers;
-      if (!servers) return null;
-      const map = {};
-      for (const s of SERVERS) map[s.name] = servers[s.name] ? servers[s.name].enabled !== false : true;
-      return map;
+      const find = (ns) => rows.find((x) => x && x.ns === ns);
+      const out = { servers: null, decision: null };
+      const serverRow = find(NS);
+      if (serverRow && serverRow.value && serverRow.value.servers) {
+        const map = {};
+        for (const s of SERVERS) map[s.name] = serverRow.value.servers[s.name]
+          ? serverRow.value.servers[s.name].enabled !== false : true;
+        out.servers = map;
+      }
+      const pluginRow = find(PLUGIN_NS);
+      if (pluginRow && pluginRow.value && typeof pluginRow.value.decisionModelEnabled === 'boolean') {
+        out.decision = pluginRow.value.decisionModelEnabled;
+      }
+      return out;
     }
 
     // Consume a stream Remote robustly: the generated client method returns a
@@ -96,6 +109,7 @@ window.__ModuleLoader__.load({
       return function QwenMcpPanel() {
         const [state, setState] = useState({});   // name -> { state, on }  (live stream)
         const [config, setConfig] = useState(null); // name -> enabled (durable settings)
+        const [decisionOn, setDecisionOn] = useState(null); // decision tool switch (plugin config)
         const [error, setError] = useState(null);
         const [diag, setDiag] = useState('初始化…');
         const [busy, setBusy] = useState({});
@@ -109,8 +123,11 @@ window.__ModuleLoader__.load({
             const remote = resolveRemote(ctxRef.current);
             if (!remote || !remote.settings) { setDiag('settings Remote 不可用'); return; }
             try {
-              const map = await readEnabledMap(remote);
-              if (!cancelled && map) { setConfig(map); setDiag((d) => (/流/.test(d) ? d : '配置已读取') + ''); }
+              const st = await readConfigState(remote);
+              if (!cancelled) {
+                if (st.servers) setConfig(st.servers);
+                if (st.decision !== null) setDecisionOn(st.decision);
+              }
             } catch (e) { if (!cancelled) setDiag('配置读取失败: ' + (e && e.message ? e.message : String(e)).slice(0, 140)); }
           };
           void refreshConfig();
@@ -167,6 +184,18 @@ window.__ModuleLoader__.load({
           finally { setBusy((b) => ({ ...b, [name]: false })); }
         }, []);
 
+        const toggleDecision = useCallback(async (next) => {
+          const remote = resolveRemote(ctxRef.current);
+          if (!remote || !remote.settings) { setError('settings Remote 不可用，切换失败'); return; }
+          try {
+            await remote.settings.mutate(PLUGIN_NS, [
+              { op: 'set', path: ['decisionModelEnabled'], value: next },
+            ]);
+            setError(null);
+            setDecisionOn(next);
+          } catch (e) { setError('决策模型切换失败：' + (e && e.message ? e.message : String(e))); }
+        }, []);
+
         const restart = useCallback(async (name) => {
           const remote = resolveRemote(ctxRef.current);
           if (!remote || !remote.mcpManager) { setError('mcpManager Remote 不可用，重启失败'); return; }
@@ -198,6 +227,19 @@ window.__ModuleLoader__.load({
                 style: css.switch(on), disabled: !!busy[s.name], onClick: () => toggle(s.name, !on),
               }, h('span', { style: css.knob(on) })));
           }),
+          (function decisionRow() {
+            const on = decisionOn === null ? true : decisionOn;
+            const m = statusMeta(on ? 'enabled' : 'disabled');
+            return h('div', { key: DECISION.name, style: css.row },
+              h('div', { style: css.info },
+                h('div', { style: css.name }, DECISION.label),
+                h('div', { style: css.desc }, DECISION.desc)),
+              h('span', { style: { ...css.badge, background: m.bg, color: m.fg } }, m.text),
+              h('button', {
+                role: 'switch', 'aria-checked': on, 'aria-label': '启用 决策模型',
+                style: css.switch(on), onClick: () => toggleDecision(!on),
+              }, h('span', { style: css.knob(on) })));
+          })(),
           h('div', { style: css.diag }, diag));
       };
     }

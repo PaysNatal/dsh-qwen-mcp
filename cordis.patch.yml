@@ -56,7 +56,10 @@
         enabled: true
         startupTimeoutMs: 30000
 
-# The panel plugin (client half renders the per-service control surface).
+# The panel plugin (client half renders the per-service control surface; the host
+# half registers the decision-model tool qwen_decide, toggleable via decisionModelEnabled).
 - insert:
     - id: qwen-mcp-panel
       name: 'dsh-qwen-mcp'
+      config:
+        decisionModelEnabled: true

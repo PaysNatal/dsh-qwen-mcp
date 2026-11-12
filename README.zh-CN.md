@@ -1,6 +1,6 @@
 # dsh-qwen-mcp
 
-**一步接全 7 个千问 Token Plan Harness 权益 MCP 服务。** 这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件：把 Token Plan 订阅附赠的 One Key MCP 服务——联网搜索增强版、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别——挂载为原生 `mcp__qwen-*` 工具，**消耗套餐每月免费 Harness 权益额度、不占用 Credits**，并提供逐服务开关与实时状态面板。
+**一步接全 7 个千问 Token Plan Harness 权益 MCP 服务 + 决策模型。** 这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件：把 Token Plan 订阅附赠的 One Key MCP 服务——联网搜索增强版、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别——挂载为原生 `mcp__qwen-*` 工具，**消耗套餐每月免费 Harness 权益额度、不占用 Credits**；并把 `decision-model-preview` 决策模型注册为原生 `qwen_decide` 工具；提供逐服务开关与实时状态面板。
 
 [![npm version](https://img.shields.io/npm/v/dsh-qwen-mcp.svg)](https://www.npmjs.com/package/dsh-qwen-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -34,6 +34,12 @@
 
 7 个服务、11 个工具。调用消耗套餐每月免费 Harness 权益额度（不占用模型 Credits）；免费额度用尽后按套餐折扣价计费。额度表见平台 [Harness 权益](https://platform.qianwenai.com/docs/token-plan/personal/token-plan-harness-benefits) 页面。
 
+## 决策模型（`qwen_decide`）
+
+`decision-model-preview` 是 Token Plan 的决策模型，专做结构化判断——分类、审核、路由、阈值判定。它对 `state`（待判内容）回答类型化问题（`choice` 选选项 / `score` 按等级打分 / `noul` 返回 0-1 概率），直接返回 `choice`、`probabilities`、`confidence`，不生成自然语言。本插件把它注册为原生 `qwen_decide` 工具（带类型化 schema），模型像调普通工具一样调用，不用 shell 拼 curl。
+
+注意两点与 7 个 MCP 服务不同：决策模型是**直连 Token Plan API、不是 MCP**；它**按模型 Credits 计费**（无免费 Harness 权益，官方文档注明仅支持个人版）。鉴权用 Token Plan Key（`sk-sp-`，凭据引用 `QWEN_TOKEN_PLAN_CN_API_KEY`），不是平台 Key。
+
 ## 安装
 
 **从 DSH 插件市场安装（推荐）。** 打开 **Plugins → Discover** 搜索 `dsh-qwen-mcp`，或命令行：
@@ -42,23 +48,24 @@
 dsh plugin add dsh-qwen-mcp
 ```
 
-**然后配置你的 API Key。** 插件在运行时从 DSH 凭据引用 `QWEN_MCP_KEY` 读取鉴权，自身不存任何密钥。在 `~/.dsh/.credentials.yaml` 里加一次：
+**然后配置你的 API Key。** 插件在运行时从 DSH 凭据引用读取鉴权，自身不存任何密钥。在 `~/.dsh/.credentials.yaml` 里配置：
 
 ```yaml
 version: 1
 refs:
-  QWEN_MCP_KEY: sk-ws-…   # 平台 API Key（按量付费区），不是 sk-sp- 的 Token Plan Key
+  QWEN_MCP_KEY: sk-ws-…                # 平台 API Key（按量付费区）：7 个 MCP 服务用
+  QWEN_TOKEN_PLAN_CN_API_KEY: sk-sp-…  # Token Plan Key：决策模型用（配了千问模型供应商的话通常已存在）
 ```
 
-Key 在千问平台 API Keys 页获取（按量付费区域的 `sk-ws-` Key）。凭据文件改动 DSH 会自动热加载。
+平台 Key 在千问平台 API Keys 页获取（按量付费区域的 `sk-ws-` Key）；`sk-sp-` 的 Token Plan Key 就是千问模型供应商在用的那把。凭据文件改动 DSH 会自动热加载。
 
 ## 控制面板
 
 **设置 → 插件 →「千问 MCP」标签页。**
 
-- **逐服务开关**——7 个服务各自独立启停；停用后该服务的工具立即从模型工具列表移除，重新打开即恢复。
-- **实时状态徽章**——已连接 / 连接中 / 重连中 / 已停用 / 失败 / 等待凭据，来自 MCP 管理器的实时流。
-- **重启按钮**——以全新重连预算重建单个服务的连接。
+- **逐行开关**——8 行：7 个 MCP 服务 + 决策模型。关掉任意一行，其工具立即从模型工具列表移除，重新打开即恢复。
+- **实时状态徽章**——已连接 / 连接中 / 重连中 / 已停用 / 失败 / 等待凭据，来自 MCP 管理器的实时流（决策模型行显示启用/停用状态）。
+- **重启按钮**——以全新重连预算重建单个 MCP 服务的连接。
 
 面板底部有一行诊断小字，实时显示状态流状态；任何连接问题都会就地给出原因。
 
@@ -67,11 +74,13 @@ Key 在千问平台 API Keys 页获取（按量付费区域的 `sk-ws-` Key）�
 - 包的 `cordis.patch.yml` 把 7 个服务配置为 DSH 内置 `dsh-mcp-manager` 的**受管条目**——没有自定义 Host 代码、没有后台进程。连接、重连、状态由管理器负责；`enabled` 标志就是原生的逐服务开关，经 DSH 设置服务持久化。
 - 鉴权使用 `${credential:QWEN_MCP_KEY}` 模板 + `expandTemplates`：密钥运行时从 DSH 凭据库解析，诊断信息自动脱敏。**密钥永远不会出现在插件配置、仓库或会话日志里。**
 - 浏览器半边（`client.js`）注册设置标签页，遵循两条 DSH 客户端插件规则：每个用到的 Remote 命名空间必须作为独立服务注入（`remote`、`remote.mcpManager`、`remote.settings`）；流式 Remote 返回句柄，需先 `await` 再迭代。
-- Web GUI 与 Desktop 均可用。Host 侧纯配置；面板是惰性加载的浏览器模块。
+- 决策模型工具用**原生条件注册**（`when`）挂在宿主侧：它的开关是一个 volatile 配置字段（经设置服务写入），关闭时工具实时从模型目录移除——与停用 MCP 服务的效果完全一致。工具每次调用解析 `QWEN_TOKEN_PLAN_CN_API_KEY`，换 Key 即时生效无需重启。
+- Web GUI 与 Desktop 均可用。唯一依赖是 `@deepseek-ai/schemastery`（配置 schema 用）；面板模块是原样分发的纯 JavaScript。
 
 ## 局限
 
 - **需要订阅**——服务与免费额度随 Token Plan 标准版 / Pro 附赠；未订阅时调用可通过鉴权但按目录价计费。
+- **决策模型扣 Credits**——它是 Token Plan 模型，`qwen_decide` 调用按模型 Credits 计费（官方文档注明仅支持个人版），与 7 个服务的免费 Harness 权益不同。
 - **七服务共用一把钥匙**——One Key 机制下所有服务用同一把平台 Key 鉴权，平台不支持逐服务密钥。
 - **没有 OAuth**——平台只提供静态 API Key，没有可自动化的登录流程。
 - **语音识别需要公网 URL**——`bailian_speech_to_text` 只接受公网 HTTPS 链接的音视频，与上游服务契约一致。
@@ -89,6 +98,7 @@ Key 在千问平台 API Keys 页获取（按量付费区域的 `sk-ws-` Key）�
 
 | 版本 | 变更 |
 |---|---|
+| 1.1.0 | 新增决策模型：`qwen_decide` 原生工具接入 `decision-model-preview`（choice/score/noul 问题，返回 choice/probabilities/confidence），面板独立开关（volatile 配置）；运行时鉴权取自 `QWEN_TOKEN_PLAN_CN_API_KEY`。 |
 | 1.0.0 | 首个版本。7 个 Harness 权益 MCP 服务接入 dsh-mcp-manager 受管条目；逐服务启用开关；设置 → 插件面板（实时状态 / 重启 / 流诊断）；`${credential:QWEN_MCP_KEY}` 运行时鉴权；双语文档。 |
 
 ## 许可证
