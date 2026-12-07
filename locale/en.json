@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Qwen MCP (Token Plan)",
-    "description": "Connects the Qwen Token Plan Harness-entitlement MCP services (search, web fetch, code interpreter, vertical search, image, TTS, ASR) plus the decision model (qwen_decide) as native tools; the per-service on/off and status panel lives under Settings → Plugins → Qwen MCP.",
+    "description": "Connects the Qwen Token Plan Harness-entitlement MCP services (search, web fetch, code interpreter, vertical search, image, TTS, ASR) plus the decision model (qwen_decide) as native tools; the panel under Settings → Plugins → Qwen MCP takes the platform key (QWEN_MCP_KEY, sk-ws-) to start the services and offers per-service on/off and live status; while connected, a dynamic prompt section tells the model to prefer the Qwen search/fetch tools.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -5,6 +5,9 @@
 // decision-model tool (`qwen_decide`), a direct Token Plan API (not MCP) for
 // structured judgments: choice / score / noul questions over a state object,
 // answered with choice, confidence, and probabilities — no generated prose.
+// It also contributes a dynamic system-prompt section that, while Qwen MCP
+// tools are admitted for a step, tells the model to prefer them over the
+// built-in web_search / web_fetch.
 //
 // Auth resolves at call time from the DSH credential reference
 // QWEN_TOKEN_PLAN_CN_API_KEY (the sk-sp- Token Plan key). The key value never
@@ -13,7 +16,7 @@
 import z from '@deepseek-ai/schemastery'
 
 export const name = 'dsh-qwen-mcp'
-export const inject = ['tools', 'credentials']
+export const inject = ['tools', 'credentials', 'systemPrompt']
 
 // `decisionModelEnabled` is volatile: the settings service exposes it, the panel
 // toggles it live, and the tool's activation condition reads it per model step —
@@ -91,4 +94,39 @@ export function apply(ctx, config) {
   })
 
   ctx.effect(() => disposeTool, 'dsh-qwen-mcp: qwen_decide tool')
+
+  // Tool-routing guidance: while Qwen MCP tools are admitted for a model step,
+  // tell the model to prefer them over the built-in equivalents. The section
+  // callback reads that step's own tool set, so it contributes nothing while
+  // the servers are disabled, waiting for credentials, or restricted away —
+  // no other host plugin is touched.
+  const ROUTING = [
+    { prefix: 'mcp__qwen-search__', use: 'web search — prefer these over the built-in web_search' },
+    { prefix: 'mcp__qwen-web__', use: 'fetching and reading web pages — prefer these over the built-in web_fetch' },
+    { prefix: 'mcp__qwen-code__', use: 'code execution and data analysis' },
+    { prefix: 'mcp__qwen-vsearch__', use: 'vertical search (POI / medical)' },
+    { prefix: 'mcp__qwen-image__', use: 'image generation, editing, and fusion' },
+    { prefix: 'mcp__qwen-tts__', use: 'text-to-speech synthesis' },
+    { prefix: 'mcp__qwen-asr__', use: 'speech-to-text recognition' },
+  ]
+  const disposeSection = ctx.systemPrompt.section({
+    name: 'qwen-mcp-tool-routing',
+    order: 9500,
+    interpolate: false,
+    text: ({ scope, toolSet }) => {
+      if (!toolSet) return ''
+      let names
+      try { names = ctx.tools.definitions(scope, toolSet).map((d) => d.name) } catch { return '' }
+      const rows = []
+      for (const r of ROUTING) {
+        const tools = names.filter((n) => n.startsWith(r.prefix))
+        if (tools.length > 0) rows.push('- ' + tools.join(', ') + ': ' + r.use)
+      }
+      if (rows.length === 0) return ''
+      return 'Qwen MCP services are connected in this session. Prefer the Qwen tools below for the matching tasks:\n'
+        + rows.join('\n')
+        + '\nFall back to the built-in web_search / web_fetch only when the matching Qwen tool is not in your tool set or a call fails.'
+    },
+  })
+  ctx.effect(() => disposeSection, 'dsh-qwen-mcp: tool-routing prompt section')
 }

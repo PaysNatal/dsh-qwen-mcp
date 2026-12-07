@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "千问 MCP（Token Plan 权益）",
-    "description": "把千问 Token Plan 的 Harness 权益 MCP 服务（联网搜索、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别）与决策模型（qwen_decide）接成原生工具；控制面板位于 设置 → 插件 → 千问 MCP 标签页，可逐个服务开关并查看实时状态。",
+    "description": "把千问 Token Plan 的 Harness 权益 MCP 服务（联网搜索、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别）与决策模型（qwen_decide）接成原生工具；控制面板位于 设置 → 插件 → 千问 MCP 标签页，可填写平台钥匙（QWEN_MCP_KEY，sk-ws- 开头）启动服务，逐个服务开关、查看实时状态；服务连接后自动注入提示词，让模型优先使用千问搜索/解析工具。",
     "detail": "docs/DETAIL.md"
   }
 }

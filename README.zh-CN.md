@@ -1,6 +1,6 @@
 # dsh-qwen-mcp
 
-**一步接全 7 个千问 Token Plan Harness 权益 MCP 服务 + 决策模型。** 这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件：把 Token Plan 订阅附赠的 One Key MCP 服务——联网搜索增强版、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别——挂载为原生 `mcp__qwen-*` 工具，**消耗套餐每月免费 Harness 权益额度、不占用 Credits**；并把 `decision-model-preview` 决策模型注册为原生 `qwen_decide` 工具；提供逐服务开关与实时状态面板。
+**一步接全 7 个千问 Token Plan Harness 权益 MCP 服务 + 决策模型。** 这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件：把 Token Plan 订阅附赠的 One Key MCP 服务——联网搜索增强版、网页解析、代码解释器、垂类搜索、图像生成、语音合成、语音识别——挂载为原生 `mcp__qwen-*` 工具，**消耗套餐每月免费 Harness 权益额度、不占用 Credits**；并把 `decision-model-preview` 决策模型注册为原生 `qwen_decide` 工具；提供平台钥匙填写卡片与逐服务开关、实时状态面板。服务连接期间，插件还会注入一段动态系统提示词，让模型优先使用千问工具而非内置 `web_search` / `web_fetch`。
 
 [![npm version](https://img.shields.io/npm/v/dsh-qwen-mcp.svg)](https://www.npmjs.com/package/dsh-qwen-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -57,7 +57,11 @@
 dsh plugin add dsh-qwen-mcp
 ```
 
-**然后配置你的 API Key。** 插件在运行时从 DSH 凭据引用读取鉴权，自身不存任何密钥。在 `~/.dsh/.credentials.yaml` 里配置：
+**然后配置你的 API Key。** 插件在运行时从 DSH 凭据引用读取鉴权，自身不存任何密钥。
+
+**平台钥匙可以直接在面板里填（推荐）**：打开 **设置 → 插件 → 千问 MCP**，把 `sk-ws-` 钥匙粘贴进顶部「平台钥匙 · QWEN_MCP_KEY」卡片，点「保存并启动」。钥匙经 DSH 官方凭据接口写入凭据库——不进任何配置文件——MCP 管理器自动重连等待中的服务。卡片会校验 `sk-ws-` 前缀（误贴 `sk-sp-` Token Plan Key 有专门提示），保存后只显示脱敏预览，支持替换与两段式确认移除。
+
+也可以直接编辑 `~/.dsh/.credentials.yaml`：
 
 ```yaml
 version: 1
@@ -72,6 +76,7 @@ refs:
 
 **设置 → 插件 →「千问 MCP」标签页。**
 
+- **平台钥匙卡片**——填写 `sk-ws-` 平台钥匙（QWEN_MCP_KEY）启动 7 个服务；经官方凭据接口保存，带前缀校验、脱敏预览、替换与两段式确认移除。未配置时卡片会说明：服务处于「等待凭据」，联网搜索退回内置 `web_search`。
 - **逐行开关**——8 行：7 个 MCP 服务 + 决策模型。关掉任意一行，其工具立即从模型工具列表移除，重新打开即恢复。
 - **实时状态徽章**——已连接 / 连接中 / 重连中 / 已停用 / 失败 / 等待凭据，来自 MCP 管理器的实时流（决策模型行显示启用/停用状态）。
 - **重启按钮**——以全新重连预算重建单个 MCP 服务的连接。
@@ -82,8 +87,9 @@ refs:
 
 - 包的 `cordis.patch.yml` 把 7 个服务配置为 DSH 内置 `dsh-mcp-manager` 的**受管条目**——没有自定义 Host 代码、没有后台进程。连接、重连、状态由管理器负责；`enabled` 标志就是原生的逐服务开关，经 DSH 设置服务持久化。
 - 鉴权使用 `${credential:QWEN_MCP_KEY}` 模板 + `expandTemplates`：密钥运行时从 DSH 凭据库解析，诊断信息自动脱敏。**密钥永远不会出现在插件配置、仓库或会话日志里。**
-- 浏览器半边（`client.js`）注册设置标签页，遵循两条 DSH 客户端插件规则：每个用到的 Remote 命名空间必须作为独立服务注入（`remote`、`remote.mcpManager`、`remote.settings`）；流式 Remote 返回句柄，需先 `await` 再迭代。
+- 浏览器半边（`client.js`）注册设置标签页，遵循两条 DSH 客户端插件规则：每个用到的 Remote 命名空间必须作为独立服务注入（`remote`、`remote.mcpManager`、`remote.settings`、`remote.credentials`）；流式 Remote 返回句柄，需先 `await` 再迭代。
 - 决策模型工具用**原生条件注册**（`when`）挂在宿主侧：它的开关是一个 volatile 配置字段（经设置服务写入），关闭时工具实时从模型目录移除——与停用 MCP 服务的效果完全一致。工具每次调用解析 `QWEN_TOKEN_PLAN_CN_API_KEY`，换 Key 即时生效无需重启。
+- **工具路由提示词**——Host 半边还注册了一个动态 `systemPrompt.section`：回调检查每个模型步骤实际可用的工具集，存在 `mcp__qwen-*` 工具时告诉模型优先使用它们而非内置 `web_search` / `web_fetch`（仅当对应千问工具缺席或调用失败才回退）；服务停用、等待凭据或被限制时，该 section 不输出任何内容。不修改、不停用宿主的任何其他插件。
 - Web GUI 与 Desktop 均可用。唯一依赖是 `@deepseek-ai/schemastery`（配置 schema 用）；面板模块是原样分发的纯 JavaScript。
 
 ## 局限
@@ -101,12 +107,13 @@ refs:
 
 ## 开发
 
-结构：`cordis.patch.yml`（7 个受管服务条目）、`client.js`（设置标签页面板）、`index.js`（Host 半边——刻意保持极简）、`docs/DETAIL.md`（插件详情页）、`locale/`、`icon.svg`。本地迭代：用插件管理器把当前目录作为 link bundle 安装。
+结构：`cordis.patch.yml`（7 个受管服务条目）、`client.js`（设置标签页面板，含平台钥匙卡片）、`index.js`（Host 半边——`qwen_decide` 工具、配置 schema 与工具路由提示词 section）、`docs/DETAIL.md`（插件详情页）、`locale/`、`icon.svg`。本地迭代：用插件管理器把当前目录作为 link bundle 安装。
 
 ## 版本记录
 
 | 版本 | 变更 |
 |---|---|
+| 1.2.0 | 面板新增平台钥匙填写卡片：粘贴 `sk-ws-` 钥匙经官方凭据接口保存（前缀校验、`sk-sp-` 专门提示、脱敏预览、替换、两段式确认移除），等待凭据的服务自动重连。新增动态工具路由提示词：千问 MCP 工具可用时引导模型优先使用，而非内置 `web_search` / `web_fetch`；不触碰宿主其他插件。修复深色模式对比度：`brand-primary` 是反色中性色（深色下近白），主按钮文字与开关旋钮改随 `bg-base`。面板样式迁移到现行 `--dsw-alias-*` 令牌集。 |
 | 1.1.1 | 文档：新增「千问工具接入现状」如实说明（技能包在维护但滞后于平台；MCP 权益无在维护的安装器）。无代码改动。 |
 | 1.1.0 | 新增决策模型：`qwen_decide` 原生工具接入 `decision-model-preview`（choice/score/noul 问题，返回 choice/probabilities/confidence），面板独立开关（volatile 配置）；运行时鉴权取自 `QWEN_TOKEN_PLAN_CN_API_KEY`。 |
 | 1.0.0 | 首个版本。7 个 Harness 权益 MCP 服务接入 dsh-mcp-manager 受管条目；逐服务启用开关；设置 → 插件面板（实时状态 / 重启 / 流诊断）；`${credential:QWEN_MCP_KEY}` 运行时鉴权；双语文档。 |
